@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Fines — SIH26127{% endblock %}
+{% block content %}
+
+<div class="panel">
+  <h2>AI-Flagged Violations</h2>
+  <p style="color:#8b96b3; font-size:13px; margin-top:-6px;">
+    Detected automatically from stitched trajectory data (overspeeding between two signals).
+    Flags require human review before becoming an actual e-challan — this mirrors how real
+    ITMS/e-Challan deployments work in India.
+  </p>
+  <div class="form-row">
+    <label style="font-size:13px; color:#8b96b3;">Day:</label>
+    <input type="date" id="dayFilter">
+    <label style="font-size:13px; color:#8b96b3;">Month:</label>
+    <input type="month" id="monthFilter">
+    <button onclick="applyFilter()">Filter</button>
+    <button class="secondary" onclick="clearFilter()">Clear</button>
+    <button onclick="runScan()">🔍 Run AI Scan Now</button>
+  </div>
+  <p id="scanMsg" style="color:#35d1a1; font-size:13px;"></p>
+
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Vehicle</th><th>Plate</th><th>Type</th><th>Route</th><th>Speed</th><th>Status</th><th>Action</th></tr>
+    </thead>
+    <tbody id="finesBody"></tbody>
+  </table>
+</div>
+
+<script>
+async function fetchJSON(url, opts) { const r = await fetch(url, opts); return r.json(); }
+
+async function loadFines() {
+  const day = document.getElementById('dayFilter').value;
+  const month = document.getElementById('monthFilter').value;
+  let url = '/api/fines?';
+  if (day) url += `day=${day}&`;
+  if (month) url += `month=${month}&`;
+  const fines = await fetchJSON(url);
+  const tbody = document.getElementById('finesBody');
+  tbody.innerHTML = fines.map(f => `
+    <tr>
+      <td>${f.violation_date}</td>
+      <td>#${f.vehicle_id}</td>
+      <td>${f.plate_text}</td>
+      <td>${f.violation_type}</td>
+      <td>${f.origin_camera} → ${f.dest_camera}</td>
+      <td>${f.measured_speed_kmph} km/h <span style="color:#8b96b3;">(limit ${f.speed_limit_kmph})</span></td>
+      <td><span class="badge ${f.status.includes('PENDING') ? 'warn' : (f.status==='CONFIRMED' ? 'danger' : '')}">${f.status}</span></td>
+      <td>
+        ${f.status.includes('PENDING') ? `
+          <button style="padding:4px 8px; font-size:11px;" onclick="setStatus(${f.violation_id}, 'CONFIRMED')">Confirm</button>
+          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="setStatus(${f.violation_id}, 'DISMISSED')">Dismiss</button>
+        ` : '—'}
+      </td>
+    </tr>
+  `).join('') || `<tr><td colspan="8" style="color:#8b96b3;">No violations found for this filter.</td></tr>`;
+}
+
+function applyFilter() { loadFines(); }
+function clearFilter() {
+  document.getElementById('dayFilter').value = '';
+  document.getElementById('monthFilter').value = '';
+  loadFines();
+}
+
+async function runScan() {
+  const res = await fetchJSON('/api/fines/scan', { method: 'POST' });
+  document.getElementById('scanMsg').textContent = `AI scan complete — ${res.new_flags} new violation(s) flagged.`;
+  setTimeout(() => document.getElementById('scanMsg').textContent = '', 4000);
+  loadFines();
+}
+
+async function setStatus(id, status) {
+  await fetchJSON(`/api/fines/${id}/status`, {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({status})
+  });
+  loadFines();
+}
+
+loadFines();
+</script>
+{% endblock %}

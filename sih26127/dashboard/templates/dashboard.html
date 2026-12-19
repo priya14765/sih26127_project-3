@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SIH26127{% endblock %}
+{% block content %}
+<div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:16px;">
+  <div class="panel">
+    <h2>City Camera Map &amp; Trajectories</h2>
+    <svg id="map" viewBox="0 0 800 560" style="width:100%; height:340px; background:#0b111e; border-radius:8px;"></svg>
+  </div>
+
+  <div class="panel">
+    <h2>Fleet Summary</h2>
+    <div class="stats" id="stats"></div>
+    <h2 style="margin-top:18px;">Origin–Destination Matrix</h2>
+    <table id="odTable">
+      <thead><tr><th>Origin</th><th>Destination</th><th>Vehicles</th><th>Avg Travel</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="panel" style="grid-column: 1 / -1;">
+    <h2>Reconstructed Vehicle Trajectories</h2>
+    <div id="vehicleList"></div>
+  </div>
+</div>
+
+<script>
+async function fetchJSON(url) { const r = await fetch(url); return r.json(); }
+
+async function render() {
+  const cameras = await fetchJSON('/api/cameras');
+  const trajectories = await fetchJSON('/api/trajectories');
+  const odMatrix = await fetchJSON('/api/od-matrix');
+  const summary = await fetchJSON('/api/summary');
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="num">${summary.total_unique_vehicles}</div><div class="label">Unique Vehicles</div></div>
+    <div class="stat"><div class="num">${summary.vehicles_tracked_across_multiple_cameras}</div><div class="label">Multi-Camera Tracked</div></div>
+    <div class="stat"><div class="num">${summary.single_camera_only}</div><div class="label">Single-Camera Only</div></div>
+  `;
+
+  const tbody = document.querySelector('#odTable tbody');
+  tbody.innerHTML = '';
+  odMatrix.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${row.origin}</td><td>${row.destination}</td><td>${row.vehicle_count}</td><td>${row.avg_travel_time_sec ?? '-'}s</td>`;
+    tbody.appendChild(tr);
+  });
+
+  const svg = document.getElementById('map');
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+
+  Object.values(trajectories).forEach(traj => {
+    const pts = traj.sightings
+      .map(s => cameras[s.camera_id])
+      .filter(Boolean)
+      .map(c => `${c.x},${c.y}`)
+      .join(' ');
+    if (traj.sightings.length > 1) {
+      const poly = document.createElementNS(ns, 'polyline');
+      poly.setAttribute('points', pts);
+      poly.setAttribute('stroke', '#35d1a1');
+      poly.setAttribute('stroke-width', '2');
+      poly.setAttribute('opacity', '0.55');
+      poly.setAttribute('fill', 'none');
+      svg.appendChild(poly);
+    }
+  });
+
+  Object.entries(cameras).forEach(([id, cam]) => {
+    const circle = document.createElementNS(ns, 'circle');
+    circle.setAttribute('cx', cam.x);
+    circle.setAttribute('cy', cam.y);
+    circle.setAttribute('r', 10);
+    circle.setAttribute('fill', '#4f8cff');
+    circle.setAttribute('stroke', '#fff');
+    svg.appendChild(circle);
+
+    const label = document.createElementNS(ns, 'text');
+    label.setAttribute('x', cam.x + 14);
+    label.setAttribute('y', cam.y + 4);
+    label.setAttribute('fill', '#e8ecf5');
+    label.setAttribute('font-size', '11');
+    label.textContent = `${id} — ${cam.name}`;
+    svg.appendChild(label);
+  });
+
+  const listEl = document.getElementById('vehicleList');
+  listEl.innerHTML = '';
+  Object.entries(trajectories).forEach(([vid, traj]) => {
+    const route = traj.sightings.map(s => `${s.camera_id}@${s.timestamp.toFixed(1)}s`).join(' → ');
+    const div = document.createElement('div');
+    div.style.cssText = 'border:1px solid #2a3552;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;';
+    div.innerHTML = `<span class="badge">Vehicle #${vid}</span> &nbsp; plate: <b>${traj.plate}</b>
+                      <div style="color:#8b96b3;font-size:12px;">${route}</div>`;
+    listEl.appendChild(div);
+  });
+}
+
+render();
+setInterval(render, 5000);
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+opencv-python>=4.8.0
+numpy>=1.24.0
+pytesseract>=0.3.10
+Flask>=3.0.0
+requests>=2.31.0   # used by integrations/routing_api.py (OSRM) and integrations/notify_api.py (Telegram)
+
+# NOTE: the real AI vehicle detector (vehicle_detector.py -> DNNVehicleDetector,
+# MobileNet-SSD) uses cv2.dnn, which ships inside opencv-python above --
+# no extra pip package needed. You DO need the model weight files in
+# models/ -- see README.md "Real AI: vehicle detection" for the download
+# commands (~23MB, one-time).
+
+# ---- OPTIONAL: further production-grade upgrades (need more GPU/disk) ----
+# Uncomment and install these for higher accuracy than MobileNet-SSD --
+# see README.md "Upgrading to production models". Full torch+CUDA
+# install is large (multi-GB); consider a CPU-only wheel if disk-limited.
+# torch>=2.1.0
+# torchvision>=0.16.0
+# ultralytics>=8.1.0        # YOLOv8/v10 vehicle + plate detection
+# paddleocr>=2.7.0          # much stronger plate OCR than Tesseract

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SIH26127 — Welcome</title>
+<style>
+  body {
+    margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at 30% 20%, #16233d 0%, #0b111e 60%);
+    color: #e8ecf5;
+  }
+  .card {
+    text-align: center; max-width: 560px; padding: 48px;
+    background: #171f30; border: 1px solid #2a3552; border-radius: 16px;
+  }
+  .card h1 { font-size: 26px; margin-bottom: 4px; }
+  .card p.sub { color: #8b96b3; margin-top: 0; margin-bottom: 28px; font-size: 14px; }
+  .card .icon { font-size: 46px; margin-bottom: 14px; }
+  .card a.enter {
+    display: inline-block; margin-top: 8px; background: #4f8cff; color: white;
+    text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600;
+  }
+  .card a.enter:hover { opacity: 0.9; }
+  .features { display: flex; justify-content: center; gap: 18px; margin-top: 28px; flex-wrap: wrap; }
+  .feature { font-size: 12px; color: #8b96b3; width: 110px; }
+  .feature .fi { font-size: 22px; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🚦</div>
+    <h1>City-Wide Traffic Camera &amp; Trajectory Engine</h1>
+    <p class="sub">SIH26127 — Multi-Camera ANPR Trajectory Tracking &amp; Urban Traffic Analytics</p>
+
+    <a class="enter" href="/dashboard">Enter Dashboard →</a>
+
+    <div class="features">
+      <div class="feature"><span class="fi">🗺️</span>Live city map &amp; trajectories</div>
+      <div class="feature"><span class="fi">📷</span>Add-on camera catalog</div>
+      <div class="feature"><span class="fi">🗄️</span>Area-wise storage pools</div>
+      <div class="feature"><span class="fi">⚠️</span>AI-flagged fines</div>
+    </div>
+  </div>
+</body>
+</html>

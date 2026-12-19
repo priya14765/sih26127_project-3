@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Storage Pool — SIH26127{% endblock %}
+{% block content %}
+
+<div class="panel">
+  <h2>Area-Wise Storage Pools</h2>
+  <p style="color:#8b96b3; font-size:13px; margin-top:-6px;">
+    Each Area (road/zone) has its own local SQLite database file — a "storage pool" —
+    instead of one central city-wide database. Adding a new Area on the
+    <a href="/cameras" style="color:#4f8cff;">Add-on Camera</a> page automatically provisions a new pool here.
+  </p>
+  <div id="pools"></div>
+</div>
+
+<div class="panel">
+  <h2>Why sharded, not centralized</h2>
+  <table>
+    <thead><tr><th>Aspect</th><th>Centralized DB (typical deployed ITMS)</th><th>Area-Sharded Pools (this project)</th></tr></thead>
+    <tbody>
+      <tr><td>Local query speed</td><td>Degrades as city grows</td><td>Stays fast — each pool only holds its own area's data</td></tr>
+      <tr><td>Maintenance</td><td>Whole-city downtime risk</td><td>One area's pool can be backed up/migrated independently</td></tr>
+      <tr><td>Cross-area trajectories</td><td>N/A (not attempted)</td><td>Stitched via a lightweight shared global index</td></tr>
+      <tr><td>Adding a new zone</td><td>Schema/capacity planning citywide</td><td>Just provision one new pool file</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+async function fetchJSON(url) { const r = await fetch(url); return r.json(); }
+
+async function loadPools() {
+  const pools = await fetchJSON('/api/storage-pools');
+  const el = document.getElementById('pools');
+  el.innerHTML = pools.map(p => `
+    <div class="pool-card">
+      <h3>🗄️ ${p.area_name}</h3>
+      <div class="row">Pool ID: ${p.area_id}</div>
+      <div class="row">DB file: <code style="font-size:11px;">${p.db_path}</code></div>
+      <div class="row">Size on disk: ${p.size_kb} KB</div>
+      <div class="row">Sightings stored: ${p.sighting_count}</div>
+      <div class="row">Streets: ${p.street_count} &nbsp;|&nbsp; Signals: ${p.signal_count}</div>
+    </div>
+  `).join('') || '<p style="color:#8b96b3;">No storage pools yet — add an Area on the Add-on Camera page.</p>';
+}
+
+loadPools();
+setInterval(loadPools, 5000);
+</script>
+{% endblock %}

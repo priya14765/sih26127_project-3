@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Add-on Camera — SIH26127{% endblock %}
+{% block content %}
+
+<div class="panel">
+  <h2>Step 1 — Area (Storage Pool)</h2>
+  <div class="form-row">
+    <select id="areaSelect"></select>
+    <span style="color:#8b96b3;">or</span>
+    <input id="newAreaName" placeholder="New area name e.g. Adyar">
+    <button onclick="createArea()">+ Create Area</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Step 2 — Street</h2>
+  <div class="form-row">
+    <select id="streetSelect"></select>
+    <span style="color:#8b96b3;">or</span>
+    <input id="newStreetName" placeholder="New street name e.g. 2nd Main Road">
+    <button onclick="createStreet()">+ Create Street</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Step 3 — Signal (Camera)</h2>
+  <div class="form-row">
+    <input id="signalName" placeholder="Signal / junction name">
+    <input id="signalX" placeholder="Map X (0-800)" style="width:120px;">
+    <input id="signalY" placeholder="Map Y (0-560)" style="width:120px;">
+    <input id="signalVideo" placeholder="Video source path e.g. data/videos/cam05.mp4" style="width:280px;">
+    <button onclick="createSignal()">+ Add Camera</button>
+  </div>
+  <div class="form-row">
+    <input id="signalLat" placeholder="GPS Latitude (optional)" style="width:180px;">
+    <input id="signalLon" placeholder="GPS Longitude (optional)" style="width:180px;">
+    <span style="color:#8b96b3; font-size:12px;">Set real GPS coords to enable live road-distance lookups via OSRM instead of the default estimate.</span>
+  </div>
+  <p id="statusMsg" style="color:#35d1a1; font-size:13px;"></p>
+</div>
+
+<div class="panel">
+  <h2>Current Catalog</h2>
+  <div id="catalogTree" class="tree"></div>
+</div>
+
+<script>
+async function fetchJSON(url, opts) { const r = await fetch(url, opts); return r.json(); }
+
+let currentAreas = [];
+let currentStreets = [];
+
+async function loadAreas() {
+  currentAreas = await fetchJSON('/api/catalog/areas');
+  const sel = document.getElementById('areaSelect');
+  sel.innerHTML = currentAreas.map(a => `<option value="${a.area_id}">${a.name}</option>`).join('');
+  await loadStreets();
+}
+
+async function loadStreets() {
+  const areaId = document.getElementById('areaSelect').value;
+  if (!areaId) return;
+  currentStreets = await fetchJSON(`/api/catalog/streets?area_id=${areaId}`);
+  const sel = document.getElementById('streetSelect');
+  sel.innerHTML = currentStreets.map(s => `<option value="${s.street_id}">${s.name}</option>`).join('');
+}
+
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'areaSelect') loadStreets();
+});
+
+async function createArea() {
+  const name = document.getElementById('newAreaName').value.trim();
+  if (!name) return;
+  await fetchJSON('/api/catalog/areas', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name}) });
+  document.getElementById('newAreaName').value = '';
+  await loadAreas();
+  await loadCatalogTree();
+  flash(`Area "${name}" created — a new storage pool DB was provisioned automatically.`);
+}
+
+async function createStreet() {
+  const areaId = document.getElementById('areaSelect').value;
+  const name = document.getElementById('newStreetName').value.trim();
+  if (!name || !areaId) return;
+  await fetchJSON('/api/catalog/streets', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({area_id: areaId, name}) });
+  document.getElementById('newStreetName').value = '';
+  await loadStreets();
+  await loadCatalogTree();
+  flash(`Street "${name}" added.`);
+}
+
+async function createSignal() {
+  const streetId = document.getElementById('streetSelect').value;
+  const name = document.getElementById('signalName').value.trim();
+  const x = document.getElementById('signalX').value || 400;
+  const y = document.getElementById('signalY').value || 300;
+  const video = document.getElementById('signalVideo').value.trim();
+  const lat = document.getElementById('signalLat').value.trim();
+  const lon = document.getElementById('signalLon').value.trim();
+  if (!name || !streetId) return;
+  const res = await fetchJSON('/api/catalog/signals', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({street_id: streetId, name, x, y, video_source: video, lat, lon})
+  });
+  document.getElementById('signalName').value = '';
+  document.getElementById('signalVideo').value = '';
+  document.getElementById('signalLat').value = '';
+  document.getElementById('signalLon').value = '';
+  await loadCatalogTree();
+  flash(`Camera "${name}" registered as ${res.camera_id}.`);
+}
+
+function flash(msg) {
+  document.getElementById('statusMsg').textContent = msg;
+  setTimeout(() => document.getElementById('statusMsg').textContent = '', 4000);
+}
+
+async function loadCatalogTree() {
+  const tree = await fetchJSON('/api/catalog');
+  const el = document.getElementById('catalogTree');
+  el.innerHTML = tree.map(area => `
+    <div class="area">
+      <div class="area-name">📍 ${area.name} <span style="color:#8b96b3; font-weight:400;">(${area.area_id})</span></div>
+      ${area.streets.map(st => `
+        <div class="street">
+          <div class="street-name">— ${st.name}</div>
+          ${st.signals.map(sig => `<div class="signal">🎥 ${sig.camera_id} — ${sig.name}</div>`).join('') || '<div class="signal" style="opacity:0.5;">(no signals yet)</div>'}
+        </div>
+      `).join('') || '<div class="street" style="opacity:0.5;">(no streets yet)</div>'}
+    </div>
+  `).join('');
+}
+
+loadAreas();
+loadCatalogTree();
+</script>
+{% endblock %}
